@@ -1,0 +1,29 @@
+{
+  "method": "dense",
+  "experiment": "main",
+  "model": "/group-KV/hf_assets/models/pythia-70m",
+  "dataset": "pg19",
+  "dataset_source": "custom",
+  "local_data_path": "/group-KV/hf_assets/samples/pg19_validation_35816.txt",
+  "split": "test",
+  "sample_index": 0,
+  "tokens": 512,
+  "prompt_tokens": 512,
+  "max_new_tokens": 64,
+  "budget": "",
+  "repeat": 1,
+  "device": "cuda",
+  "ppl": null,
+  "ppl_avg_cache_length": null,
+  "ttft_ms": 10.800015181303024,
+  "tpot_ms": 5.8176208819661825,
+  "throughput_tok_s": 169.6217376236428,
+  "decode_total_ms": 366.5101155638695,
+  "kv_cache_ratio": 1.0,
+  "avg_cache_length": 575.0,
+  "peak_cuda_memory_mb": 248.61767578125,
+  "estimated_cache_flops": 201326592.0,
+  "method_config": {
+    "compression": "none"
+  }
+}

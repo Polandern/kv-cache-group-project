@@ -1,0 +1,32 @@
+{
+  "method": "snapkv",
+  "experiment": "main",
+  "model": "/group-KV/hf_assets/models/pythia-70m",
+  "dataset": "wikitext",
+  "dataset_source": "custom",
+  "local_data_path": "/group-KV/hf_assets/samples/wikitext2_test.raw",
+  "split": "test",
+  "sample_index": 0,
+  "tokens": 512,
+  "prompt_tokens": 512,
+  "max_new_tokens": 64,
+  "budget": 128,
+  "repeat": 1,
+  "device": "cuda",
+  "ppl": null,
+  "ppl_avg_cache_length": null,
+  "ttft_ms": 12.669039890170097,
+  "tpot_ms": 7.746500717032523,
+  "throughput_tok_s": 127.82141174199494,
+  "decode_total_ms": 488.029545173049,
+  "kv_cache_ratio": 0.22260869565217392,
+  "avg_cache_length": 128.0,
+  "peak_cuda_memory_mb": 274.470703125,
+  "estimated_cache_flops": 201326592.0,
+  "method_config": {
+    "budget": 128,
+    "observation_window": 64,
+    "pooling": "avg",
+    "kernel_size": 5
+  }
+}

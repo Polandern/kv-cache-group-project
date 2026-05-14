@@ -1,0 +1,126 @@
+\documentclass{article}
+
+\usepackage[preprint]{neurips_2025}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{subcaption}
+
+\title{Training-Free KV Cache Compression for Efficient Language Model Inference}
+
+\author{%
+  Group Project Submission\\
+  Efficient Language Model Inference\\
+  \texttt{kv-cache-group-project}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Long-context autoregressive inference is increasingly limited by the memory and bandwidth cost of the key-value (KV) cache. This project studies training-free KV cache compression on Pythia-70M, comparing Dense decoding with StreamingLLM, SnapKV, and an improved PyramidKV implementation under a unified evaluation framework. We evaluate perplexity, time to first token (TTFT), time per output token (TPOT), throughput, peak CUDA memory, and KV cache ratio on WikiText and a long PG-19 sample. Our experiments show a clear quality-efficiency trade-off: StreamingLLM and SnapKV reduce the KV cache ratio to about 0.223 but substantially degrade perplexity, while the improved PyramidKV preserves Dense-level perplexity and reduces the KV cache ratio to about 0.277. End-to-end speedups are limited at this model scale, highlighting that KV compression quality and implementation overhead must be analyzed together rather than treated as separate goals.
+\end{abstract}
+
+\section{Introduction}
+
+Transformer language models rely on self-attention over previously generated tokens \citep{vaswani2023attentionneed}. During autoregressive decoding, previously computed keys and values are stored in a KV cache so that each new token does not recompute the entire prefix. This cache is essential for fast generation, but its memory footprint grows linearly with context length and number of layers. As a result, efficient inference for long sequences requires not only faster kernels, but also policies for deciding which historical KV states should remain available.
+
+This report focuses on training-free KV cache compression. We choose this setting because it matches the course requirement: the model parameters remain unchanged, and all methods operate only on the inference-time cache. We implement a unified evaluation entry for four methods: Dense decoding, StreamingLLM \citep{xiao2024efficientstreaminglanguagemodels}, SnapKV \citep{li2024snapkvllmknowslooking}, and an improved PyramidKV variant based on \citet{cai2025pyramidkvdynamickvcache}. All methods are evaluated on EleutherAI Pythia-70M \citep{biderman2023pythiasuiteanalyzinglarge}.
+
+Our goal is not to claim a universal acceleration result. Instead, we ask three practical questions: (i) how much KV cache can be removed under a fixed budget, (ii) how much perplexity degradation this causes, and (iii) whether the cache reduction translates into end-to-end latency or memory improvements in a simple Hugging Face implementation.
+
+\section{Methods}
+
+\paragraph{Dense baseline.}
+Dense decoding keeps all historical keys and values. It is the reference for both perplexity and latency. Its KV cache ratio is defined as 1.0.
+
+\paragraph{StreamingLLM.}
+StreamingLLM is based on the attention sink observation \citep{xiao2024efficientstreaminglanguagemodels}. Our implementation keeps the first $s$ sink tokens and the most recent $w$ tokens, discarding the middle region. Under a total budget $B$, we use $w=B-s$. This policy is simple and cheap because it does not require attention-score sorting.
+
+\paragraph{SnapKV.}
+SnapKV uses attention scores from an observation window to select important historical tokens before generation \citep{li2024snapkvllmknowslooking}. In our implementation, each layer keeps recent window tokens and selects top-scoring prefix tokens after lightweight pooling. This gives a content-aware cache, but requires attention outputs, pooling, and top-$k$ selection, which can increase Python-level and CUDA-kernel overhead.
+
+\paragraph{Improved PyramidKV.}
+PyramidKV allocates different cache budgets across layers according to a pyramidal information funneling intuition \citep{cai2025pyramidkvdynamickvcache}. Our implementation is the improved method used by the group. It combines layer-wise budgets, attention sink tokens, recent tokens, uniformly spaced landmark tokens in the middle region, RoPE-safe budget adjustment, warmup tokens, and block-wise compression. The design is intentionally conservative: it aims to preserve language-model quality while still reducing the effective KV length.
+
+\section{Experimental Setup}
+
+\paragraph{Model and data.}
+All experiments use \texttt{EleutherAI/pythia-70m}. We evaluate on a local WikiText sample and a single long PG-19 sample \citep{rae2019compressivetransformerslongrangesequence}. Both are loaded as local text files on the server to avoid network dependence during evaluation.
+
+\paragraph{Metrics.}
+We report perplexity (PPL), TTFT, TPOT, throughput, peak CUDA memory, and KV cache ratio. Latency metrics are repeated three times for the main table. We run a warmup forward pass before timed generation to avoid measuring CUDA cold-start overhead. The KV cache ratio is the average compressed cache length divided by the dense cache length.
+
+\paragraph{Hardware and settings.}
+Experiments are run on an NVIDIA RTX 4090 with batch size 1 and fp16 model weights on CUDA. The main-table context length is 512 tokens, and compressed methods use budget 128. Additional sweeps vary input length over 256, 512, and 1024 tokens, and budget over 64, 128, and 256.
+
+\section{Results}
+
+Table~\ref{tab:main} shows the main comparison. The improved PyramidKV method preserves Dense perplexity on both datasets while reducing the KV ratio from 1.0 to 0.277. StreamingLLM and SnapKV compress slightly more aggressively, reaching a KV ratio of 0.223, but both substantially increase perplexity under the same budget. SnapKV also has the largest TPOT, reflecting the overhead of attention-score extraction and top-$k$ cache selection.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Main results on WikiText and PG-19 with 512 input tokens and budget 128. Lower is better for PPL, TTFT, TPOT, peak memory, and KV ratio; higher is better for throughput.}
+\label{tab:main}
+\begin{tabular}{llrrrrrr}
+\toprule
+Dataset & Method & PPL & TTFT & TPOT & Throughput & Peak Mem & KV Ratio \\
+ & & & ms & ms & tok/s & MB & \\
+\midrule
+WikiText & Dense & 42.06 & 10.58 & 5.69 & 173.42 & 248.62 & 1.000 \\
+WikiText & StreamingLLM & 245.40 & 10.96 & 6.06 & 163.10 & 243.24 & 0.223 \\
+WikiText & SnapKV & 244.67 & 12.61 & 7.62 & 130.04 & 274.47 & 0.223 \\
+WikiText & PyramidKV & 42.06 & 11.85 & 5.75 & 171.40 & 242.12 & 0.277 \\
+\midrule
+PG-19 & Dense & 41.10 & 10.84 & 5.73 & 172.53 & 248.62 & 1.000 \\
+PG-19 & StreamingLLM & 189.30 & 10.99 & 6.09 & 162.49 & 243.24 & 0.223 \\
+PG-19 & SnapKV & 187.11 & 12.65 & 7.57 & 130.97 & 274.47 & 0.223 \\
+PG-19 & PyramidKV & 41.10 & 11.83 & 5.75 & 171.44 & 242.12 & 0.277 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.48\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{../results/figures/figure1_ppl_vs_kv_budget.png}
+  \caption{PPL versus KV ratio.}
+  \label{fig:budget}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.48\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{../results/figures/figure2_throughput_vs_length.png}
+  \caption{Throughput versus input length.}
+  \label{fig:length}
+\end{subfigure}
+\caption{Budget and length sweeps on WikiText. The sweeps support the same conclusion as the main table: more aggressive compression can reduce KV cache size, but quality and implementation overhead dominate the final trade-off.}
+\label{fig:sweeps}
+\end{figure}
+
+\section{Discussion}
+
+The strongest result is that improved PyramidKV maintains the same perplexity as Dense decoding in the main 512-token setting, while using roughly 27.7\% of the dense KV length. However, this memory reduction does not become a large end-to-end speedup. In our implementation, repeated cache reconstruction, indexing, and Python-level control flow offset much of the theoretical benefit. This explains why PyramidKV's throughput is close to Dense rather than clearly faster.
+
+StreamingLLM and SnapKV demonstrate the opposite side of the trade-off. Their KV ratios are lower, but PPL degrades sharply. StreamingLLM is computationally cheap and has moderate latency, but its fixed sink-plus-recent policy can discard important middle tokens. SnapKV is more content-aware, yet the overhead of attention extraction and top-$k$ selection makes it slower in TPOT. These results suggest that practical KV compression should be judged by quality, memory, and implementation overhead together.
+
+\section{Conclusion}
+
+We implemented and evaluated a unified training-free KV cache compression framework with Dense, StreamingLLM, SnapKV, and improved PyramidKV methods. On Pythia-70M, improved PyramidKV gives the best quality-efficiency balance in our experiments: it preserves Dense-level perplexity while reducing KV cache ratio substantially. At the same time, the limited latency improvement shows that cache compression alone is not automatically an end-to-end acceleration method. Future work should combine higher-quality cache policies with lower-overhead implementations, for example fused cache selection kernels or integration into optimized decoding runtimes.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

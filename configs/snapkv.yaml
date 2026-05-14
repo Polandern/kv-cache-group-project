@@ -1,0 +1,7 @@
+method: snapkv
+model: EleutherAI/pythia-70m
+dataset: wikitext
+tokens: 512
+budget: 128
+observation_window: 64
+pooling: avg

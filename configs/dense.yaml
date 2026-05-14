@@ -1,0 +1,4 @@
+method: dense
+model: EleutherAI/pythia-70m
+dataset: wikitext
+tokens: 512

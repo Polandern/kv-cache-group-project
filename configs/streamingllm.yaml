@@ -1,0 +1,7 @@
+method: streamingllm
+model: EleutherAI/pythia-70m
+dataset: wikitext
+tokens: 512
+budget: 128
+sink_size: 4
+recent_size: 124

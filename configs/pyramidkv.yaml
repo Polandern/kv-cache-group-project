@@ -1,0 +1,12 @@
+method: pyramidkv
+model: EleutherAI/pythia-70m
+dataset: wikitext
+tokens: 512
+budget: 128
+budget_mode: pyramid
+sink_size: 4
+recent_size: 64
+warmup_tokens: 512
+compress_interval: 128
+pyramid_front_ratio: 0.5
+pyramid_back_ratio: 1.0

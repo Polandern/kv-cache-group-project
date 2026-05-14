@@ -1,0 +1,33 @@
+{
+  "method": "streamingllm",
+  "experiment": "length_sweep",
+  "model": "/group-KV/hf_assets/models/pythia-70m",
+  "dataset": "pg19",
+  "dataset_source": "custom",
+  "local_data_path": "/group-KV/hf_assets/samples/pg19_validation_35816.txt",
+  "split": "test",
+  "sample_index": 0,
+  "tokens": 256,
+  "prompt_tokens": 256,
+  "max_new_tokens": 64,
+  "budget": 128,
+  "repeat": 0,
+  "device": "cuda",
+  "ppl": 77.55042266845703,
+  "ppl_avg_cache_length": 128.0,
+  "ttft_ms": 35.96614487469196,
+  "tpot_ms": 5.763021785588492,
+  "throughput_tok_s": 160.38632359347602,
+  "decode_total_ms": 363.07037249207497,
+  "kv_cache_ratio": 0.4012539184952978,
+  "avg_cache_length": 128.0,
+  "peak_cuda_memory_mb": 210.30126953125,
+  "estimated_cache_flops": 100663296.0,
+  "method_config": {
+    "policy": "attention_sink_plus_recent_window",
+    "budget": 128,
+    "sink_size": 4,
+    "window_size": 124,
+    "recent_size": 124
+  }
+}
